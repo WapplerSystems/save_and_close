@@ -2,6 +2,8 @@
 
 namespace WapplerSystems\SaveAndClose\EventListener;
 
+use Psr\Http\Message\ServerRequestInterface;
+use TYPO3\CMS\Backend\Routing\Route;
 use TYPO3\CMS\Backend\Template\Components\ButtonBar;
 use TYPO3\CMS\Backend\Template\Components\ModifyButtonBarEvent;
 use TYPO3\CMS\Backend\Template\Components\Buttons\InputButton;
@@ -19,6 +21,12 @@ final readonly class SaveCloseButtonEventListener
 
     public function __invoke(ModifyButtonBarEvent $event): void
     {
+        // The button relies on FormEngine, which only exists on the record edit routes.
+        // Other modules (e.g. the site settings editor) also have a save button but no FormEngine form.
+        if (!$this->isRecordEditRoute()) {
+            return;
+        }
+
         $buttons = $event->getButtons();
         $buttonBar = $event->getButtonBar();
         $saveButton = $buttons[ButtonBar::BUTTON_POSITION_LEFT][2][0] ?? null;
@@ -45,6 +53,15 @@ final readonly class SaveCloseButtonEventListener
         $this->pageRenderer->loadJavaScriptModule('@save_and_close/form/backend/SaveAndClose.js');
 
         $event->setButtons($buttons);
+    }
+
+    private function isRecordEditRoute(): bool
+    {
+        $request = $GLOBALS['TYPO3_REQUEST'] ?? null;
+        $route = $request instanceof ServerRequestInterface ? $request->getAttribute('route') : null;
+
+        return $route instanceof Route
+            && str_starts_with((string)$route->getOption('_identifier'), 'record_edit');
     }
 
     private function getLanguageService(): ?LanguageService
